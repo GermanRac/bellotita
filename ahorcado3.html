@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PALABRA SECRETA</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  background:#060612;
+  color:#e0e0ff;
+  font-family:'Share Tech Mono',monospace;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:20px 10px 40px;
+  background-image:
+    radial-gradient(ellipse at 15% 40%,rgba(80,0,180,.18) 0%,transparent 55%),
+    radial-gradient(ellipse at 85% 20%,rgba(0,220,180,.1) 0%,transparent 45%),
+    radial-gradient(ellipse at 50% 90%,rgba(255,50,120,.08) 0%,transparent 50%);
+}
+
+/* ── HEADER ── */
+.game-title{
+  font-family:'Press Start 2P',cursive;
+  font-size:clamp(.75rem,2.5vw,1.3rem);
+  color:#00ffe5;
+  text-shadow:0 0 18px rgba(0,255,229,.6),0 0 40px rgba(0,255,229,.25);
+  text-align:center;
+  margin-bottom:6px;
+  letter-spacing:3px;
+}
+.subtitle{
+  font-size:.7rem;
+  color:#7070a0;
+  text-align:center;
+  margin-bottom:24px;
+  letter-spacing:1px;
+}
+
+/* ── PROGRESS ── */
+.progress-row{
+  display:flex;
+  gap:6px;
+  margin-bottom:20px;
+}
+.pip{
+  width:28px;height:10px;
+  border-radius:3px;
+  background:#1a1a30;
+  border:1px solid #2a2a50;
+  transition:all .4s;
+}
+.pip.done{background:#00ffe5;box-shadow:0 0 8px rgba(0,255,229,.7);border-color:#00ffe5;}
+.pip.current{background:#ff3cac;box-shadow:0 0 8px rgba(255,60,172,.7);border-color:#ff3cac;animation:pulse 1s infinite alternate;}
+@keyframes pulse{from{opacity:.7}to{opacity:1}}
+
+/* ── MAIN PANEL ── */
+.panel{
+  background:#0d0d22;
+  border:1px solid #2a2a50;
+  border-radius:12px;
+  padding:24px 28px;
+  width:100%;
+  max-width:780px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:20px;
+  box-shadow:0 0 40px rgba(0,0,60,.6);
+}
+
+/* ── HANGMAN SVG ── */
+.hangman-wrap{
+  width:160px;
+  height:160px;
+  flex-shrink:0;
+}
+.hangman-wrap svg{width:100%;height:100%;}
+.hm-part{stroke:#ff3cac;stroke-width:3;stroke-linecap:round;fill:none;opacity:0;transition:opacity .4s;}
+.hm-gallows{stroke:#7070a0;stroke-width:2.5;fill:none;}
+
+/* ── WORD DISPLAY ── */
+.word-area{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px 16px;
+  justify-content:center;
+  min-height:56px;
+  align-items:flex-end;
+}
+.word-group{display:flex;gap:5px;align-items:flex-end;}
+.letter-slot{
+  width:32px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:4px;
+}
+.letter-char{
+  font-family:'Press Start 2P',cursive;
+  font-size:.85rem;
+  height:28px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:#00ffe5;
+  text-shadow:0 0 8px rgba(0,255,229,.6);
+  transition:all .3s;
+  transform-origin:bottom center;
+}
+.letter-char.reveal{animation:popIn .35s ease-out;}
+@keyframes popIn{0%{transform:scale(0) rotate(-10deg);opacity:0}70%{transform:scale(1.2)}100%{transform:scale(1);opacity:1}}
+.letter-bar{width:28px;height:2px;background:#5050a0;border-radius:1px;}
+
+/* ── WRONG LETTERS ── */
+.wrong-area{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:6px;
+}
+.wrong-label{font-size:.65rem;color:#7070a0;letter-spacing:1px;}
+.wrong-letters{
+  display:flex;flex-wrap:wrap;gap:4px;justify-content:center;min-height:24px;
+}
+.wrong-chip{
+  font-family:'Press Start 2P',cursive;
+  font-size:.6rem;
+  color:#ff3cac;
+  background:rgba(255,60,172,.12);
+  border:1px solid rgba(255,60,172,.4);
+  border-radius:4px;
+  padding:3px 7px;
+  animation:popIn .25s ease-out;
+}
+
+/* ── KEYBOARD ── */
+.keyboard{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  justify-content:center;
+  max-width:560px;
+}
+.key{
+  font-family:'Press Start 2P',cursive;
+  font-size:.55rem;
+  width:40px;height:40px;
+  background:#12122a;
+  border:1px solid #3a3a70;
+  border-bottom:3px solid #2a2a55;
+  border-radius:6px;
+  color:#c0c0f0;
+  cursor:pointer;
+  transition:all .15s;
+  display:flex;align-items:center;justify-content:center;
+  letter-spacing:0;
+  user-select:none;
+}
+.key:hover:not(:disabled){
+  background:#1e1e40;
+  border-color:#7070c0;
+  color:#fff;
+  transform:translateY(-2px);
+  box-shadow:0 4px 12px rgba(100,100,255,.2);
+}
+.key:active:not(:disabled){transform:translateY(1px);border-bottom-width:1px;}
+.key:disabled{opacity:.25;cursor:not-allowed;transform:none;}
+.key.correct{background:rgba(0,255,229,.12);border-color:#00ffe5;color:#00ffe5;opacity:.5;}
+.key.wrong{background:rgba(255,60,172,.08);border-color:#ff3cac;color:#ff3cac;opacity:.4;}
+
+/* ── LIVES ── */
+.lives-row{
+  display:flex;gap:6px;align-items:center;
+}
+.lives-label{font-size:.65rem;color:#7070a0;letter-spacing:1px;margin-right:4px;}
+.life{font-size:1.1rem;transition:all .3s;}
+.life.lost{opacity:.15;filter:grayscale(1);}
+
+/* ── MESSAGES ── */
+.message-overlay{
+  position:fixed;inset:0;
+  background:rgba(6,6,18,.95);
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  z-index:100;
+  padding:16px;
+  overflow-y:auto;
+}
+.overlay-card{
+  background:#0d0d22;
+  border:1px solid #2a2a50;
+  border-radius:16px;
+  padding:28px 32px;
+  max-width:640px;
+  width:100%;
+  max-height:88vh;
+  overflow-y:auto;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:16px;
+  box-shadow:0 0 60px rgba(0,0,80,.8);
+  scrollbar-width:thin;
+  scrollbar-color:#2a2a50 transparent;
+}
+.msg-title{
+  font-family:'Press Start 2P',cursive;
+  font-size:clamp(.9rem,3vw,1.6rem);
+  text-align:center;
+  line-height:1.8;
+}
+.msg-title.win{color:#00ffe5;text-shadow:0 0 30px rgba(0,255,229,.7);}
+.msg-title.lose{color:#ff3cac;text-shadow:0 0 30px rgba(255,60,172,.7);}
+.msg-title.next{color:#ffe500;text-shadow:0 0 30px rgba(255,229,0,.6);}
+.msg-word{
+  font-family:'Press Start 2P',cursive;
+  font-size:clamp(.6rem,2vw,.9rem);
+  color:#7070a0;
+  letter-spacing:2px;
+  text-align:center;
+}
+.msg-personal{
+  font-size:.88rem;
+  color:#c8c8f0;
+  line-height:1.85;
+  text-align:left;
+  background:rgba(255,255,255,.03);
+  border-left:3px solid #ff3cac;
+  border-radius:0 8px 8px 0;
+  padding:14px 18px;
+  white-space:pre-wrap;
+  word-break:break-word;
+  display:none;
+}
+.msg-personal.visible{display:block;animation:fadeSlide .5s ease-out;}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.msg-sub{
+  font-size:.78rem;
+  color:#7070a0;
+  text-align:center;
+  line-height:1.8;
+  white-space:pre-wrap;
+}
+.msg-btn{
+  font-family:'Press Start 2P',cursive;
+  font-size:.7rem;
+  background:transparent;
+  border:2px solid currentColor;
+  border-radius:8px;
+  padding:12px 28px;
+  cursor:pointer;
+  transition:all .2s;
+  letter-spacing:1px;
+  margin-top:4px;
+  flex-shrink:0;
+}
+.msg-btn.cyan{color:#00ffe5;box-shadow:0 0 16px rgba(0,255,229,.3);}
+.msg-btn.cyan:hover{background:rgba(0,255,229,.12);}
+.msg-btn.pink{color:#ff3cac;box-shadow:0 0 16px rgba(255,60,172,.3);}
+.msg-btn.pink:hover{background:rgba(255,60,172,.12);}
+.stars{font-size:1.6rem;letter-spacing:4px;}
+
+/* ── WORD COUNTER ── */
+.word-counter{
+  font-family:'Press Start 2P',cursive;
+  font-size:.6rem;
+  color:#5050a0;
+  letter-spacing:1px;
+}
+.word-counter span{color:#c0c0f0;}
+
+/* ── HINT ── */
+.hint-box{
+  font-size:.7rem;
+  color:#b0b0e0;
+  background:rgba(255,229,0,.04);
+  border:1px solid rgba(255,229,0,.2);
+  border-radius:6px;
+  padding:10px 18px;
+  text-align:center;
+  letter-spacing:.5px;
+  line-height:1.8;
+  max-width:600px;
+}
+
+.top-row{
+  display:flex;
+  width:100%;
+  align-items:flex-start;
+  justify-content:space-around;
+  gap:16px;
+  flex-wrap:wrap;
+}
+</style>
+</head>
+<body>
+
+<p class="game-title">★ Feliz Aniversario Burbujita ★</p>
+<p class="subtitle">Trivia :)</p>
+
+<div class="progress-row" id="progressRow"></div>
+
+<div class="panel">
+  <div class="word-counter">PALABRA <span id="wordNum">1</span> DE 8</div>
+
+  <div class="top-row">
+    <div class="hangman-wrap">
+      <svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+        <!-- Gallows -->
+        <line class="hm-gallows" x1="20" y1="150" x2="140" y2="150"/>
+        <line class="hm-gallows" x1="50" y1="150" x2="50" y2="10"/>
+        <line class="hm-gallows" x1="50" y1="10" x2="100" y2="10"/>
+        <line class="hm-gallows" x1="100" y1="10" x2="100" y2="30"/>
+        <!-- Parts (hidden) -->
+        <circle id="hm-head" class="hm-part" cx="100" cy="45" r="15"/>
+        <line id="hm-body" class="hm-part" x1="100" y1="60" x2="100" y2="105"/>
+        <line id="hm-larm" class="hm-part" x1="100" y1="72" x2="75" y2="90"/>
+        <line id="hm-rarm" class="hm-part" x1="100" y1="72" x2="125" y2="90"/>
+        <line id="hm-lleg" class="hm-part" x1="100" y1="105" x2="78" y2="130"/>
+        <line id="hm-rleg" class="hm-part" x1="100" y1="105" x2="122" y2="130"/>
+      </svg>
+    </div>
+
+    <div style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+      <div class="lives-row">
+        <span class="lives-label">VIDAS:</span>
+        <span class="life" id="l0">❤️</span>
+        <span class="life" id="l1">❤️</span>
+        <span class="life" id="l2">❤️</span>
+        <span class="life" id="l3">❤️</span>
+        <span class="life" id="l4">❤️</span>
+        <span class="life" id="l5">❤️</span>
+      </div>
+      <div class="wrong-area">
+        <span class="wrong-label">LETRAS INCORRECTAS:</span>
+        <div class="wrong-letters" id="wrongLetters"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint-box" id="hintBox"></div>
+
+  <div class="word-area" id="wordArea"></div>
+
+  <div class="keyboard" id="keyboard"></div>
+</div>
+
+<!-- Overlay -->
+<div class="message-overlay" id="overlay" style="display:none;">
+  <div class="overlay-card" id="overlayCard">
+    <div class="stars" id="overlayStars"></div>
+    <div class="msg-title" id="overlayTitle"></div>
+    <div class="msg-word" id="overlayWord"></div>
+    <div class="msg-personal" id="overlayPersonal"></div>
+    <div class="msg-sub" id="overlaySub"></div>
+    <button class="msg-btn" id="overlayBtn" onclick="handleOverlayBtn()"></button>
+  </div>
+</div>
+
+<script>
+const WORDS = [
+  {
+    word:"leslie knope",
+    hint:"¿Quién es la directora del Parque de Pawnee?",
+    msg:"you are big enough to admit you often inspired by yourself"
+  },
+  {
+    word:"manzanita",
+    hint:"¿Cómo te decian de chama referente a una caricatura de Nickelodeon?",
+    msg:"like she possesses the power to speak clearly to animals and understand their reactions, exploring the wild jungles, deserts, and forests . you love this dog and exploring his jungle ;)"
+  },
+  {
+    word:"ann perkins",
+    hint:"¿Quién es la mejor amiga de Leslie Knope?",
+    msg:"Así como Leslie está siempre pendiente de las necesidades y emociones de los demás y no considerando aveces las suyas propias. te reconozco y felicito por como has evolucionado y ya no tienes miedo a la confrontacion y rechazo como antes y ademas das tiempo a la persona mas importante , la boo ;) también en cómo ya has mejorado en anticiparte a problemas para poder solucionarlos,  sigue así my beautiful, talented, brillant, powerfull zanahorias!!!"
+  },
+  {
+    word:"testaruda",
+    hint:"Al igual que Manny en La Era del Hielo le dice a la Ellie: «Necia , terca y  ___»",
+    msg:"aun así me llena ver como lo hemos canalizado de manera constructiva ya que pones en uso tu resiliencia y perseverancia que aveces ha necesitao de un empujon mio por alli , otro por aca , pero eso a hecho q aumentes tus probabilidades de exito"
+  },
+  {
+    word:"ansiedad",
+    hint:"¿Quién pilotea a Riley(Boo)cuando vuela esa cabezota?",
+    msg:"quien se agobiaba en un vaso de agua y le he ayudado a sacar su version 2.0 sin dejar q caiga en la locura y somos nuestro sweet scape"
+  },
+  {
+    word:"chispas",
+    hint:"¿Qué poder se le pide que utilice en su primera aparición pública oficial como miembro del equipo a Starlight?",
+    msg:"así como ese momento marcó el inicio de la desilusión de Starlight con los Siete y su gradual transformación de una heroína ingenua a una mujer que lucha por recuperar su autonomía y usar sus poderes con propósito. así mismo veo como has progresado y mejorado ciertos aspectos (siendo adulto cadlitos), de tu personalidad y me llenas de orgullo pechocha"
+  },
+  {
+    word:"tiburon",
+    hint:"A que jugabamos que te perseguia en la piscina?",
+    msg:"algo q nunca pensé disfrutar como lo hice aquel dia , y darme cuenta q has hecho q también cambie y tenga excepciones en mi manera de operar en cosas q no me gustan como era estar oliendo a cloro ;P love you for that !"
+  },
+  {
+    word:"cheryl",
+    hint:"Cantante de country para forajidos",
+    msg:"Disculpa si tu concepto de amor o conexión difiere en gran medida del mío (muy insensible como dices jeje) no es justificación solo explicación porque así como tú me has abierto tus sentimientos, siento q debo explicarlo también. Diría q asocio el afecto con el caos así como Cheryl y es por eso que lo que para ti es estar presente, escuchar, compartir, o decir \'te quiero\', \'te amo\', tu ternura o estar presta a escuchar y aconsejarme en mis conflictos así como yo los he hecho con los tuyos pero no en la misma proporción como te gustaría, son gestos que mi diccionario emocional no los procesaba normalmente sino que era más de un cómplice q de un compañero, sensación antes de seguridad. Se podría decir que era como un apego desorganizado, donde no experimentaba amor romántico sino un sentido de codependencia en la mutua experimentación y solía llevar a la destrucción. Pero con mi bellotita he levantado cimientos de comunicación honesta, gestos tiernos e interés (ya sé q tú me ganas en eso, ya no me fune :P) te agradezco por ello y perdón por lo que te he hecho sufrir al tratar de reafirmar mi identidad caótica en nuestra relación al tener disociaciones como mecanismo de defensa cuando me veía en una situación de vulnerabilidad contigo y mantener una distancia emocional.\n\nthanks for being my lucky star :*"
+  },
+];
+
+const MAX_WRONG = 6;
+const HM_PARTS = ["hm-head","hm-body","hm-larm","hm-rarm","hm-lleg","hm-rleg"];
+const ALPHABET = "abcdefghijklmnñopqrstuvwxyz".split("");
+
+let currentIdx = 0;
+let guessed = new Set();
+let wrongCount = 0;
+let overlayAction = "";
+
+function initGame(){
+  guessed = new Set();
+  wrongCount = 0;
+  buildProgress();
+  renderWord();
+  renderKeyboard();
+  renderWrong();
+  updateLives();
+  updateHangman();
+  document.getElementById("hintBox").textContent = "❓ " + WORDS[currentIdx].hint.toUpperCase();
+  document.getElementById("wordNum").textContent = currentIdx + 1;
+}
+
+function buildProgress(){
+  const row = document.getElementById("progressRow");
+  row.innerHTML = "";
+  WORDS.forEach((_,i)=>{
+    const pip = document.createElement("div");
+    pip.className = "pip" + (i < currentIdx ? " done" : i === currentIdx ? " current" : "");
+    row.appendChild(pip);
+  });
+}
+
+function getWordLetters(){
+  return WORDS[currentIdx].word.toLowerCase();
+}
+
+function renderWord(){
+  const word = getWordLetters();
+  const groups = word.split(" ");
+  const area = document.getElementById("wordArea");
+  area.innerHTML = "";
+  groups.forEach(group=>{
+    const g = document.createElement("div");
+    g.className = "word-group";
+    group.split("").forEach(ch=>{
+      const slot = document.createElement("div");
+      slot.className = "letter-slot";
+      const char = document.createElement("div");
+      char.className = "letter-char";
+      if(guessed.has(ch)){
+        char.textContent = ch.toUpperCase();
+        char.classList.add("reveal");
+      } else {
+        char.textContent = "";
+      }
+      const bar = document.createElement("div");
+      bar.className = "letter-bar";
+      slot.appendChild(char);
+      slot.appendChild(bar);
+      g.appendChild(slot);
+    });
+    area.appendChild(g);
+  });
+}
+
+function renderKeyboard(){
+  const kb = document.getElementById("keyboard");
+  kb.innerHTML = "";
+  ALPHABET.forEach(letter=>{
+    const btn = document.createElement("button");
+    btn.className = "key";
+    btn.textContent = letter.toUpperCase();
+    btn.id = "key-"+letter;
+    btn.addEventListener("click",()=>guess(letter));
+    if(guessed.has(letter)){
+      const word = getWordLetters().replace(/ /g,"");
+      btn.disabled = true;
+      btn.classList.add(word.includes(letter) ? "correct" : "wrong");
+    }
+    kb.appendChild(btn);
+  });
+}
+
+function renderWrong(){
+  const wrongWord = getWordLetters().replace(/ /g,"");
+  const wrong = [...guessed].filter(l=>!wrongWord.includes(l));
+  const area = document.getElementById("wrongLetters");
+  area.innerHTML = "";
+  wrong.forEach(l=>{
+    const chip = document.createElement("span");
+    chip.className = "wrong-chip";
+    chip.textContent = l.toUpperCase();
+    area.appendChild(chip);
+  });
+}
+
+function updateLives(){
+  for(let i=0;i<MAX_WRONG;i++){
+    const el = document.getElementById("l"+i);
+    el.classList.toggle("lost", i >= (MAX_WRONG - wrongCount));
+  }
+}
+
+function updateHangman(){
+  HM_PARTS.forEach((id,i)=>{
+    document.getElementById(id).style.opacity = i < wrongCount ? "1" : "0";
+  });
+}
+
+function isWordComplete(){
+  const word = getWordLetters().replace(/ /g,"");
+  return word.split("").every(ch=>guessed.has(ch));
+}
+
+function guess(letter){
+  if(guessed.has(letter)) return;
+  guessed.add(letter);
+  const word = getWordLetters().replace(/ /g,"");
+  if(!word.includes(letter)){
+    wrongCount++;
+    updateHangman();
+    updateLives();
+  }
+  renderWord();
+  renderKeyboard();
+  renderWrong();
+
+  if(isWordComplete()){
+    const isLast = currentIdx === WORDS.length - 1;
+    setTimeout(()=>{
+      if(isLast) showWin();
+      else showNext();
+    },600);
+  } else if(wrongCount >= MAX_WRONG){
+    setTimeout(()=>showLose(), 600);
+  }
+}
+
+function showOverlay(opts){
+  document.getElementById("overlayStars").textContent = opts.stars || "";
+  const t = document.getElementById("overlayTitle");
+  t.className = "msg-title " + (opts.titleClass || "next");
+  t.textContent = opts.title || "";
+  document.getElementById("overlayWord").textContent = opts.wordLabel || "";
+  const personal = document.getElementById("overlayPersonal");
+  if(opts.personal){
+    personal.textContent = opts.personal;
+    personal.classList.add("visible");
+  } else {
+    personal.textContent = "";
+    personal.classList.remove("visible");
+  }
+  document.getElementById("overlaySub").textContent = opts.sub || "";
+  const btn = document.getElementById("overlayBtn");
+  btn.className = "msg-btn " + (opts.btnClass || "cyan");
+  btn.textContent = opts.btnText || "CONTINUAR ▶";
+  document.getElementById("overlay").style.display = "flex";
+  document.getElementById("overlayCard").scrollTop = 0;
+}
+
+function showNext(){
+  overlayAction = "next";
+  const w = WORDS[currentIdx];
+  showOverlay({
+    stars:"★ ★ ★",
+    title:"¡CORRECTO!",
+    titleClass:"next",
+    wordLabel:"— " + w.word.toUpperCase() + " —",
+    personal: w.msg,
+    btnClass:"cyan",
+    btnText:"CONTINUAR ▶"
+  });
+}
+
+function showLose(){
+  overlayAction = "retry";
+  showOverlay({
+    stars:"✖ ✖ ✖",
+    title:"GAME OVER",
+    titleClass:"lose",
+    wordLabel:"",
+    personal:"",
+    sub:"LA PALABRA ERA:\n" + WORDS[currentIdx].word.toUpperCase(),
+    btnClass:"pink",
+    btnText:"REINTENTAR ↺"
+  });
+}
+
+function showWin(){
+  overlayAction = "restart";
+  const w = WORDS[currentIdx];
+  showOverlay({
+    stars:"★ ★ ★ ★ ★",
+    title:"¡FELICIDADES!\n¡GANASTE!",
+    titleClass:"win",
+    wordLabel:"— " + w.word.toUpperCase() + " —",
+    personal: w.msg,
+    sub:"\n🎉 COMPLETASTE LAS 8 PALABRAS SECRETAS 🎉 TUVISTE FE Y ACTUASTE",
+    btnClass:"cyan",
+    btnText:"TE LOVEO★"
+  });
+}
+
+function handleOverlayBtn(){
+  document.getElementById("overlay").style.display = "none";
+  if(overlayAction === "next"){
+    currentIdx++;
+    initGame();
+  } else if(overlayAction === "retry"){
+    initGame();
+  } else if(overlayAction === "restart"){
+    currentIdx = 0;
+    initGame();
+  }
+}
+
+document.addEventListener("keydown",e=>{
+  if(document.getElementById("overlay").style.display !== "none") return;
+  const l = e.key.toLowerCase();
+  if(ALPHABET.includes(l) && !guessed.has(l)) guess(l);
+});
+
+initGame();
+</script>
+</body>
+</html>
